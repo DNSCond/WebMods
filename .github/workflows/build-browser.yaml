@@ -1,0 +1,53 @@
+name: Build Ladybird Browser
+
+on:
+    push:
+        branches: [ main, master ]
+    workflow_dispatch: # Adds the manual "Run workflow" button in the GitHub Actions menu
+
+jobs:
+    build-linux:
+        runs-on: ubuntu-26.04
+        steps:
+            -   name: Check OS version
+                run: cat /etc/os-release
+
+            # 1. Download your repository code
+            -   name: Checkout repository
+                uses: actions/checkout@v4
+
+            -   name: Install build dependencies
+                run: |
+                    sudo apt update
+                    sudo apt install -y autoconf autoconf-archive automake build-essential ccache cmake curl fonts-liberation2 git glslang-tools libdrm-dev libgl1-mesa-dev libncurses-dev libpipewire-0.3-dev libpulse-dev libtool libwayland-dev libxcb-icccm4-dev nasm ninja-build pkg-config python3-venv qt6-base-dev qt6-positioning-dev qt6-tools-dev-tools qt6-wayland tar unzip zip
+
+            -   name: Install Rust
+                run: |
+                    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+                    echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+            -   name: Verify build tools
+                run: |
+                    cmake --version
+                    rustc --version
+                    cargo --version
+                    c++ --version
+            # 3. Compile Ladybird using its build script
+            -   name: Build Ladybird
+                run: |
+                    ./Meta/ladybird.py build
+
+            -   name: Verify build output
+                run: |
+                    test -d Build/release
+                    test -f Build/release/bin/Ladybird
+                    echo "Ladybird build found successfully!"
+
+            # 4. Upload the compiled Build folder so you can download it
+            -   name: Upload Ladybird Build Artifact
+                uses: actions/upload-artifact@v4
+                with:
+                    name: ladybird-linux-build
+                    path: Build/release/
+                    retention-days: 7
+#
